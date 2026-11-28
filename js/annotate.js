@@ -20,6 +20,7 @@ const MAX_CANVAS_DIM = 2400;
 const RULER_SNAP_DEGREES = [0, 45, 90, 135, 180, 225, 270, 315, 360];
 const RULER_SNAP_THRESHOLD_DEG = 7;
 const MAX_ZOOM = 4;
+const MIN_ZOOM = 0.5; // below 'fit' so the whole page can be pulled clear of the floating tool island / pen strip
 
 async function loadBitmapCorrected(blob) {
   try {
@@ -544,7 +545,10 @@ async function openAnnotator(photoId, onDone) {
     stackEl.style.height = Math.round(ch * scale) + 'px';
   }
   fitCanvas();
-  window.addEventListener('resize', fitCanvas);
+  // Rotating the iPad changes the fitted size, so a leftover zoom/pan from the other orientation
+  // would leave the page off-screen — refit and reset the view together.
+  function onViewResize() { fitCanvas(); resetViewTransform(); }
+  window.addEventListener('resize', onViewResize);
 
 
   let currentColor = ANNOTATE_COLORS[0];
@@ -1290,7 +1294,7 @@ async function openAnnotator(photoId, onDone) {
       return;
     }
     const scaleFactor = pinchState.startDist > 0 ? dist / pinchState.startDist : 1;
-    const newScale = Math.min(MAX_ZOOM, Math.max(1, pinchState.startScale * scaleFactor));
+    const newScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pinchState.startScale * scaleFactor));
 
     // Zoom anchored on the current pinch midpoint, not the transform's fixed top-left
     // origin — stackEl is flex-centered within its container, so its base layout position
@@ -3159,7 +3163,7 @@ async function openAnnotator(photoId, onDone) {
   }
 
   function discardAndClose() {
-    window.removeEventListener('resize', fitCanvas);
+    window.removeEventListener('resize', onViewResize);
     window.removeEventListener('resize', onIslandResize);
     removeMagnifierEl();
     view.remove();
@@ -3348,7 +3352,7 @@ async function openAnnotator(photoId, onDone) {
         toast('Save failed — your edits are still here, please try again');
         return;
       }
-      window.removeEventListener('resize', fitCanvas);
+      window.removeEventListener('resize', onViewResize);
       removeMagnifierEl();
       view.remove();
       if (onDone) onDone();
@@ -3369,7 +3373,7 @@ async function openAnnotator(photoId, onDone) {
       toast('Save failed — your edits are still here, please try again');
       return; // keep the annotator open rather than losing the user's work
     }
-    window.removeEventListener('resize', fitCanvas);
+    window.removeEventListener('resize', onViewResize);
     removeMagnifierEl();
     view.remove();
     if (onDone) onDone();

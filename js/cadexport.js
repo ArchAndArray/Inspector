@@ -196,9 +196,10 @@ async function cadOpenInsertSheet(blob, title) {
 
 // DXF import from the drawing list: creates a new drawing.
 function cadPickDxfFile() {
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.dxf,application/dxf,image/vnd.dxf,text/plain';
+  const inp = document.createElement('input'); inp.type = 'file'; // No accept filter on purpose: iPadOS greys out files whose type it does not know, and .dxf has no registered type, so any filter hid DXF files from the picker.
   inp.addEventListener('change', async () => {
     const f = inp.files && inp.files[0]; if (!f) return;
+    if (!/\.dxf$/i.test(f.name)) { toast(/\.dwg$/i.test(f.name) ? 'That is a DWG. Save it as DXF from AutoCAD first (SAVEAS, then DXF).' : 'Please choose a .dxf file.'); return; }
     try {
       const r = CadDxf.read(await f.text());
       if (!r.entities.length) { toast('No drawable objects found in that DXF.'); return; }
